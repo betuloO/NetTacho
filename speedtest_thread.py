@@ -1,7 +1,8 @@
 """
 QThread-Wrapper um netzwerk.fuehre_speedtest_aus(), damit der
 blockierende Download-Test die GUI nicht einfriert. Meldet das
-Ergebnis per Signal zurück: (MB/s oder None, Fehlertext oder None).
+Ergebnis per Signal zurück: (MB/s oder None, Fehlertext oder None);
+zwischenstand liefert währenddessen laufend Zwischenwerte für die Anzeige.
 """
 
 import threading
@@ -13,6 +14,7 @@ from netzwerk import fuehre_speedtest_aus
 
 class SpeedtestThread(QThread):
     ergebnis_bereit = Signal(object, object)
+    zwischenstand = Signal(float)
 
     def __init__(self, urls, eltern=None):
         super().__init__(eltern)
@@ -26,5 +28,7 @@ class SpeedtestThread(QThread):
         self._abbruch.set()
 
     def run(self):
-        ergebnis, fehler = fuehre_speedtest_aus(self.urls, self._abbruch)
+        ergebnis, fehler = fuehre_speedtest_aus(
+            self.urls, self._abbruch, fortschritt=self.zwischenstand.emit
+        )
         self.ergebnis_bereit.emit(ergebnis, fehler)

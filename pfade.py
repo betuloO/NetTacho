@@ -1,5 +1,4 @@
 import os
-import shutil
 import sys
 
 
@@ -23,19 +22,5 @@ def speicher_pfad(dateiname):
     einem Ordner ohne Schreibrechte liegt (z. B. "Program Files").
     """
     basis = os.path.join(os.environ["APPDATA"], "NetTacho")
-    if not os.path.isdir(basis):
-        _uebernimm_alten_ordner(basis)
     os.makedirs(basis, exist_ok=True)
     return os.path.join(basis, dateiname)
-
-
-def _uebernimm_alten_ordner(basis):
-    """Das Programm hieß früher "TrafficJAM": Existiert noch der alte
-    Einstellungsordner, wird er beim ersten Start einmalig kopiert (nicht
-    verschoben - der alte bleibt als Sicherung liegen)."""
-    alt = os.path.join(os.environ["APPDATA"], "TrafficJAM")
-    if os.path.isdir(alt):
-        try:
-            shutil.copytree(alt, basis)
-        except OSError:
-            pass

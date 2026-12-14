@@ -12,9 +12,6 @@ import winreg
 
 SCHLUESSEL_PFAD = r"Software\Microsoft\Windows\CurrentVersion\Run"
 WERT_NAME = "NetTacho"
-# Früherer Programmname - ein so benannter Eintrag wird beim Start
-# automatisch auf WERT_NAME umgestellt (siehe uebernimm_alten_eintrag).
-ALTER_WERT_NAME = "TrafficJAM"
 
 
 def _startbefehl():
@@ -36,26 +33,6 @@ def ist_aktiv():
         return True
     except FileNotFoundError:
         return False
-
-
-def uebernimm_alten_eintrag():
-    """War der Autostart noch unter dem alten Programmnamen aktiv, wird er
-    unter dem neuen Namen (mit dem aktuellen Startbefehl) neu angelegt und
-    der alte Eintrag entfernt. Fehler werden ignoriert - schlimmstenfalls
-    muss der Nutzer "Mit Windows starten" einmal neu einschalten."""
-    try:
-        with winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER, SCHLUESSEL_PFAD, 0,
-            winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE,
-        ) as schluessel:
-            try:
-                winreg.QueryValueEx(schluessel, ALTER_WERT_NAME)
-            except FileNotFoundError:
-                return
-            winreg.SetValueEx(schluessel, WERT_NAME, 0, winreg.REG_SZ, _startbefehl())
-            winreg.DeleteValue(schluessel, ALTER_WERT_NAME)
-    except OSError:
-        pass
 
 
 def setze_aktiv(aktiv):

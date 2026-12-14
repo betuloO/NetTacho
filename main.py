@@ -11,15 +11,18 @@ import sys
 import time
 from html import escape
 
-from PySide6.QtCore import QLibraryInfo, QPoint, Qt, QTimer, QTranslator
+from PySide6.QtCore import QLibraryInfo, QLocale, QPoint, Qt, QTimer, QTranslator
 from PySide6.QtGui import QAction, QActionGroup, QIcon
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QDoubleSpinBox,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
     QMenu,
     QMessageBox,
@@ -94,6 +97,23 @@ def _hinweis(text):
     return label
 
 
+class _Dezimalfeld(QDoubleSpinBox):
+    """Zahlenfeld, das Komma UND Punkt als Dezimaltrenner annimmt: Der
+    Ziffernblock deutscher Tastaturen liefert immer ein Komma, auch wenn
+    das Programm auf Englisch läuft - sonst würde "0,5" als 5 gelesen.
+    Tausendertrennzeichen sind dafür abgeschaltet (Werte bis 1000)."""
+
+    def _vereinheitliche(self, text):
+        trenner = self.locale().decimalPoint()
+        return text.replace(",", trenner).replace(".", trenner)
+
+    def validate(self, text, position):
+        return super().validate(self._vereinheitliche(text), position)
+
+    def valueFromText(self, text):
+        return super().valueFromText(self._vereinheitliche(text))
+
+
 class NetTacho:
     def __init__(self):
         self.einstellungen = lade_einstellungen()
@@ -104,12 +124,12 @@ class NetTacho:
         self.link_reduziert = set()
         texte.setze_sprache(self.einstellungen["sprache"])
         wende_qt_uebersetzung_an(QApplication.instance(), texte.aktuelle_sprache())
-        autostart.uebernimm_alten_eintrag()
         self.netzwerk = Netzwerkueberwachung(self.einstellungen["adapter_name"])
 
         self.letztes_speedtest_ergebnis = None
         self.speedtest_laeuft = False
         self.speedtest_manuell = False
+        self.speedtest_zwischenwert = None  # Live-Wert während eines Tests
         self.wird_beendet = False
         self.speedtest_thread = None
         self.verbraucher_thread = None
@@ -224,9 +244,13 @@ class NetTacho:
     def _aktualisiere_speedtest_menutext(self):
         laeuft = self.speedtest_laeuft
         self.eintrag_speedtest.setEnabled(not laeuft)
-        self.eintrag_speedtest.setText(
-            t("menue.speedtest_laeuft") if laeuft else t("menue.speedtest_starten")
-        )
+        if not laeuft:
+            text = t("menue.speedtest_starten")
+        elif self.speedtest_zwischenwert is None:
+            text = t("menue.speedtest_laeuft")
+        else:
+            text = t("menue.speedtest_laeuft_wert", wert=self.speedtest_zwischenwert)
+        self.eintrag_speedtest.setText(text)
 
     def _on_sprache_gewaehlt(self, code):
         if code == texte.aktuelle_sprache():
@@ -281,7 +305,9 @@ class NetTacho:
                     zeilen.append(t("tooltip.link_reduziert", wert=werte.linkspeed_mbit, ueblich=ueblich))
                 else:
                     zeilen.append(t("tooltip.link", wert=werte.linkspeed_mbit))
-            if self.letztes_speedtest_ergebnis is not None:
+            if self.speedtest_laeuft and self.speedtest_zwischenwert is not None:
+                zeilen.append(t("tooltip.speedtest_laeuft", wert=self.speedtest_zwischenwert))
+            elif self.letztes_speedtest_ergebnis is not None:
                 zeilen.append(t("tooltip.speedtest", wert=self.letztes_speedtest_ergebnis))
             self.tray.setToolTip("\n".join(zeilen))
 
@@ -339,16 +365,26 @@ class NetTacho:
             return
         self.speedtest_laeuft = True
         self.speedtest_manuell = manuell
+        self.speedtest_zwischenwert = None
         self._aktualisiere_speedtest_menutext()
         self.speedtest_thread = SpeedtestThread(self.einstellungen["urls"])
         self.speedtest_thread.ergebnis_bereit.connect(self._on_speedtest_fertig)
+        self.speedtest_thread.zwischenstand.connect(self._on_speedtest_zwischenstand)
         self.speedtest_thread.start()
+
+    def _on_speedtest_zwischenstand(self, wert):
+        # Live-Anzeige, damit ein 10-Sekunden-Test auf langsamer Leitung
+        # nicht wie "hängt" wirkt (Tooltip übernimmt ihn im nächsten Takt)
+        if self.speedtest_laeuft:
+            self.speedtest_zwischenwert = wert
+            self._aktualisiere_speedtest_menutext()
 
     def _on_speedtest_fertig(self, ergebnis, fehler):
         if ergebnis is not None:
             self.letztes_speedtest_ergebnis = ergebnis
         self.letzter_speedtest_zeitpunkt = time.monotonic()
         self.speedtest_laeuft = False
+        self.speedtest_zwischenwert = None
         self._aktualisiere_speedtest_menutext()
         # Meldung nur beim manuellen Test - automatische Wiederholungen
         # sollen nicht alle paar Minuten eine Benachrichtigung auslösen.
@@ -516,12 +552,38 @@ class NetTacho:
         layout.addWidget(radio_speedtest)
 
         formular = QFormLayout()
-        feld_gruen = QSpinBox()
-        feld_gruen.setRange(1, 1000)
-        feld_gruen.setSuffix(" MB/s")
-        feld_orange = QSpinBox()
-        feld_orange.setRange(1, 1000)
-        feld_orange.setSuffix(" MB/s")
+
+        def schwellenfeld():
+            # Kommazahlen mit "mitwachsender" Schrittweite: unter 1 MB/s in
+            # 0,1er-Schritten (langsame Leitungen, z. B. 6-Mbit-DSL ≈ 0,7 MB/s),
+            # darüber in ganzen bzw. größeren Schritten.
+            # Die Einheit steht bewusst NICHT im Feld (setSuffix): Klickt man
+            # hinter die Zahl, landet der Cursor sonst im geschützten " MB/s"
+            # und Backspace/Tippen scheinen nicht zu funktionieren.
+            feld = _Dezimalfeld()
+            feld.setDecimals(1)
+            feld.setRange(0.1, 1000)
+            feld.setStepType(QAbstractSpinBox.StepType.AdaptiveDecimalStepType)
+            # Zu kleine/große Eingabe auf den nächsten erlaubten Wert setzen
+            # (z. B. Grün unter Orange getippt -> Orange-Wert) statt zurückspringen
+            feld.setCorrectionMode(QAbstractSpinBox.CorrectionMode.CorrectToNearestValue)
+            # Zahlenformat nach Programmsprache, nicht nach Windows-Einstellung
+            # (sonst stünde in der englischen Oberfläche "15,0")
+            sprache = QLocale.Language.German if texte.aktuelle_sprache() == "de" else QLocale.Language.English
+            gebietsschema = QLocale(sprache)
+            gebietsschema.setNumberOptions(QLocale.NumberOption.OmitGroupSeparator)
+            feld.setLocale(gebietsschema)
+            return feld
+
+        def mit_einheit(feld):
+            zeile = QHBoxLayout()
+            zeile.addWidget(feld)
+            zeile.addWidget(QLabel("MB/s"))
+            zeile.addStretch()
+            return zeile
+
+        feld_gruen = schwellenfeld()
+        feld_orange = schwellenfeld()
         feld_orange.setValue(self.einstellungen["schwelle_orange_mbps"])
         feld_gruen.setValue(
             max(self.einstellungen["schwelle_gruen_mbps"], feld_orange.value())
@@ -529,8 +591,8 @@ class NetTacho:
         # Grün darf nie unter Orange rutschen - Minimum läuft mit
         feld_gruen.setMinimum(feld_orange.value())
         feld_orange.valueChanged.connect(feld_gruen.setMinimum)
-        formular.addRow(t("farbe.gruen_ueber"), feld_gruen)
-        formular.addRow(t("farbe.orange_ab"), feld_orange)
+        formular.addRow(t("farbe.gruen_ueber"), mit_einheit(feld_gruen))
+        formular.addRow(t("farbe.orange_ab"), mit_einheit(feld_orange))
         formular.addRow(QLabel(t("farbe.darunter")))
         layout.addLayout(formular)
         if not self.einstellungen["urls"]:
@@ -563,7 +625,7 @@ class NetTacho:
         Start und automatische Wiederholung."""
         dialog = QDialog()
         dialog.setWindowTitle(t("speedtest_dialog.titel"))
-        dialog.resize(480, 380)
+        dialog.resize(480, 440)
         layout = QVBoxLayout(dialog)
         layout.addWidget(_hinweis(t("speedtest_dialog.erklaerung")))
         layout.addWidget(QLabel(t("speedtest_dialog.adresse")))
@@ -585,6 +647,7 @@ class NetTacho:
         feld_intervall.setValue(self.einstellungen["autotest_intervall_minuten"])
         formular.addRow(t("speedtest_dialog.wiederholen"), feld_intervall)
         layout.addLayout(formular)
+        layout.addWidget(_hinweis(t("speedtest_dialog.datenverbrauch")))
 
         def aktualisiere_aktivierung():
             hat_adresse = bool(textfeld.toPlainText().strip())
@@ -633,7 +696,8 @@ class NetTacho:
         else:
             farbe = t(
                 "hilfe.farbe_speedtest",
-                gruen=e["schwelle_gruen_mbps"], orange=e["schwelle_orange_mbps"],
+                # :g zeigt 15 statt 15.0, aber 0.5 bleibt 0.5
+                gruen=f'{e["schwelle_gruen_mbps"]:g}', orange=f'{e["schwelle_orange_mbps"]:g}',
             )
         if not e["urls"]:
             speedtest = t("hilfe.speedtest_nicht_eingerichtet")

@@ -5,6 +5,8 @@ Cmdlets Get-NetAdapter/Get-NetAdapterStatistics sowie den curl.exe-
 Aufruf aus lanspeed-test.ps1 - komplett ohne externen Prozess.
 """
 
+import statistics
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -16,10 +18,28 @@ from texte import t
 
 PUFFER_GROESSE = 64 * 1024
 SPEEDTEST_ZEITLIMIT_S = 10.0
-SPEEDTEST_MAX_BYTES = 100 * 1024 * 1024
+SPEEDTEST_MAX_BYTES = 250 * 1024 * 1024
+# Ist die Testdatei schneller geladen, wird sie erneut geladen, bis
+# mindestens so lange gemessen wurde (höchstens SPEEDTEST_MAX_DOWNLOADS mal) -
+# sonst misst man bei schnellen Leitungen nur 1-2 Sekunden.
+SPEEDTEST_MINDESTDAUER_S = 4.0
+SPEEDTEST_MAX_DOWNLOADS = 5
+# Gemessen wird in Abschnitten dieser Länge (siehe _Messung.ergebnis)
+SPEEDTEST_FENSTER_S = 0.5
+# Ab der Mindestdauer endet der Test vorzeitig, sobald sich das Ergebnis
+# in der letzten Sekunde um weniger als diesen Anteil geändert hat - die
+# meisten Tests dauern so 4-5 statt 10 Sekunden und verbrauchen weniger Daten.
+SPEEDTEST_STABIL_TOLERANZ = 0.05
 # Die erste halbe Sekunde zählt nicht mit: Eine TCP-Verbindung beginnt
 # langsam und steigert sich erst, das würde den Wert nach unten verfälschen.
 SPEEDTEST_AUFWAERMZEIT_S = 0.5
+# Höchstdauer für den Verbindungsaufbau, egal wie viele Serveradressen
+# dahinterstecken: Große Anbieter liefern z. B. 16 Adressen, und ohne
+# Internet wartet Python sonst bei JEDER einzeln (16 x 10 s = fast 3 Minuten).
+SPEEDTEST_VERBINDUNGSFRIST_S = 10.0
+# Kommen während des Downloads so lange keine Daten mehr (Kabel gezogen),
+# endet der Test mit den bis dahin gemessenen Daten.
+SPEEDTEST_LESE_TIMEOUT_S = 5.0
 
 
 @dataclass
@@ -222,81 +242,190 @@ def waehle_adapter_automatisch():
     return max(kandidaten, key=lambda name: zaehler[name].bytes_recv)
 
 
-def _miss_datenstrom(
-    stream, zeitlimit_s=SPEEDTEST_ZEITLIMIT_S, max_bytes=SPEEDTEST_MAX_BYTES, abbruch=None
-) -> float | None:
+class _Messung:
     """
-    Liest aus einem geöffneten Datenstrom (HTTP-Antwort oder Datei) und
-    gibt die durchschnittliche Rate in MB/s zurück.
+    Sammelt die Daten eines Speedtests, auch über mehrere Downloads
+    derselben Datei hinweg.
 
-    Hart begrenzt auf zeitlimit_s Sekunden bzw. max_bytes, damit der Test
-    auch bei langsamer Leitung schnell fertig ist und nicht unnötig viel
-    Datenvolumen verbraucht. read1() liefert, was gerade angekommen ist,
-    statt auf einen vollen Block zu warten - so wird das Zeitlimit auch
-    bei sehr langsamer Leitung eingehalten. abbruch (threading.Event,
-    optional) beendet die Messung vorzeitig, z. B. beim Programmende.
+    Statt eines einzigen Durchschnitts werden Abschnitte von
+    SPEEDTEST_FENSTER_S Sekunden gemessen: Reale Verbindungen schwanken
+    stark (im Test z. B. 52 → 1,8 → 62 MB/s innerhalb einer Sekunde). Ein
+    kurzer Einbruch soll das Ergebnis nicht nach unten ziehen, eine einzelne
+    Spitze es aber auch nicht schönen - deshalb zählt der Median der
+    schnelleren Hälfte der Abschnitte (siehe ergebnis()).
     """
-    lies = getattr(stream, "read1", stream.read)
-    start = time.monotonic()
-    gesamt = 0
-    mess_start_zeit = None
-    mess_start_bytes = 0
 
-    while True:
-        chunk = lies(PUFFER_GROESSE)
-        if not chunk:
-            break
-        gesamt += len(chunk)
-        vergangen = time.monotonic() - start
-        if mess_start_zeit is None and vergangen >= SPEEDTEST_AUFWAERMZEIT_S:
-            mess_start_zeit = vergangen
-            mess_start_bytes = gesamt
-        if vergangen >= zeitlimit_s or gesamt >= max_bytes:
-            break
-        if abbruch is not None and abbruch.is_set():
+    def __init__(self, fortschritt=None):
+        # fortschritt: optionale Funktion, bekommt nach jedem Abschnitt den
+        # aktuellen Zwischenwert in MB/s (für die Live-Anzeige)
+        self.fortschritt = fortschritt
+        self.stabil = False
+        self.start = time.monotonic()
+        self.gesamt = 0
+        self.abschnitte = []  # MB/s je abgeschlossenem Abschnitt
+        self._abschnitt_start = self.start
+        self._abschnitt_bytes = 0
+
+    def vergangen(self):
+        return time.monotonic() - self.start
+
+    def limit_erreicht(self):
+        return self.vergangen() >= SPEEDTEST_ZEITLIMIT_S or self.gesamt >= SPEEDTEST_MAX_BYTES
+
+    def lies(self, stream, abbruch=None):
+        """Liest den Datenstrom bis zum Ende oder bis zum Limit. False =
+        vom Nutzer/Programmende abgebrochen. read1() liefert, was gerade
+        angekommen ist, statt auf einen vollen Block zu warten - so wird das
+        Zeitlimit auch bei sehr langsamer Leitung eingehalten."""
+        lies = getattr(stream, "read1", None) or stream.read
+        while not self.limit_erreicht() and not self.stabil:
+            if abbruch is not None and abbruch.is_set():
+                return False
+            chunk = lies(PUFFER_GROESSE)
+            if not chunk:
+                return True
+            self.gesamt += len(chunk)
+            self._abschnitt_bytes += len(chunk)
+            jetzt = time.monotonic()
+            dauer = jetzt - self._abschnitt_start
+            if dauer >= SPEEDTEST_FENSTER_S:
+                # Abschnitte, die in der Aufwärmphase begonnen haben, zählen nicht
+                if self._abschnitt_start - self.start >= SPEEDTEST_AUFWAERMZEIT_S:
+                    self.abschnitte.append(self._abschnitt_bytes / 1_048_576 / dauer)
+                    self._pruefe_stabil()
+                    if self.fortschritt is not None:
+                        self.fortschritt(_runde(_schaetzung(self.abschnitte)))
+                self._abschnitt_start = jetzt
+                self._abschnitt_bytes = 0
+        return True
+
+    def _pruefe_stabil(self):
+        """Stabil = Mindestdauer erreicht und die Schätzung jetzt weicht um
+        weniger als SPEEDTEST_STABIL_TOLERANZ von der vor einer Sekunde ab."""
+        je_sekunde = round(1 / SPEEDTEST_FENSTER_S)
+        if self.vergangen() < SPEEDTEST_MINDESTDAUER_S or len(self.abschnitte) <= je_sekunde:
+            return
+        jetzt = _schaetzung(self.abschnitte)
+        vorher = _schaetzung(self.abschnitte[:-je_sekunde])
+        if vorher > 0 and abs(jetzt - vorher) / vorher < SPEEDTEST_STABIL_TOLERANZ:
+            self.stabil = True
+
+    def ergebnis(self):
+        if self.gesamt == 0:
             return None
+        if self.abschnitte:
+            mbps = _schaetzung(self.abschnitte)
+        else:
+            # Zu kurz für einen ganzen Abschnitt: Gesamtschnitt
+            mbps = self.gesamt / 1_048_576 / max(self.vergangen(), 0.001)
+        return _runde(mbps)
 
-    gesamtzeit = time.monotonic() - start
-    if gesamt == 0 or gesamtzeit <= 0:
-        return None
-    if mess_start_zeit is not None and gesamtzeit - mess_start_zeit >= 0.5:
-        mbps = (gesamt - mess_start_bytes) / 1_048_576 / (gesamtzeit - mess_start_zeit)
-    else:
-        # Download war schneller fertig als die Aufwärmphase: Gesamtschnitt
-        mbps = gesamt / 1_048_576 / gesamtzeit
+
+def _schaetzung(abschnitte):
+    """Median der schnelleren Hälfte der Abschnitte (siehe _Messung)."""
+    schnellere_haelfte = sorted(abschnitte, reverse=True)[: max(1, len(abschnitte) // 2)]
+    return statistics.median(schnellere_haelfte)
+
+
+def _runde(mbps):
     # Unter 1 MB/s zwei Nachkommastellen, sonst würde z. B. 0,04 als 0,0 erscheinen
     return round(mbps, 2 if mbps < 1 else 1)
 
 
-def fuehre_speedtest_aus(urls, abbruch=None) -> tuple[float | None, str | None]:
+def _oeffne(url):
+    if url.startswith("\\\\"):
+        return open(url, "rb")
+    return urllib.request.urlopen(url, timeout=SPEEDTEST_LESE_TIMEOUT_S)
+
+
+def _oeffne_mit_frist(url, abbruch=None):
+    """
+    Öffnet die Adresse, wartet darauf aber höchstens
+    SPEEDTEST_VERBINDUNGSFRIST_S Sekunden (dann TimeoutError) und reagiert
+    währenddessen auf abbruch (dann None). Der eigentliche Verbindungsaufbau
+    läuft in einem Hilfsthread, weil er sich von außen nicht unterbrechen
+    lässt (Namensauflösung, Versuch über jede Serveradresse einzeln). Läuft
+    der Hilfsthread nach Ablauf der Frist weiter, schließt er eine spät doch
+    noch zustande gekommene Verbindung selbst wieder.
+    """
+    zustand = {"aufgegeben": False}
+    sperre = threading.Lock()
+
+    def verbinde():
+        try:
+            strom = _oeffne(url)
+        except Exception as fehler:  # noqa: BLE001 - wird unten weitergereicht
+            zustand["fehler"] = fehler
+            return
+        with sperre:
+            if zustand["aufgegeben"]:
+                strom.close()
+            else:
+                zustand["strom"] = strom
+
+    def gib_auf():
+        with sperre:
+            zustand["aufgegeben"] = True
+            if "strom" in zustand:
+                zustand["strom"].close()
+
+    helfer = threading.Thread(target=verbinde, daemon=True)
+    helfer.start()
+    ende = time.monotonic() + SPEEDTEST_VERBINDUNGSFRIST_S
+    while helfer.is_alive():
+        if abbruch is not None and abbruch.is_set():
+            gib_auf()
+            return None
+        if time.monotonic() >= ende:
+            gib_auf()
+            raise TimeoutError("Verbindungsaufbau dauert zu lange")
+        helfer.join(0.1)
+    if "fehler" in zustand:
+        raise zustand["fehler"]
+    return zustand["strom"]
+
+
+def fuehre_speedtest_aus(urls, abbruch=None, fortschritt=None) -> tuple[float | None, str | None]:
     """
     Probiert die URLs/UNC-Pfade der Reihe nach durch und gibt
     (MB/s, None) für die erste erreichbare zurück, oder (None,
     Fehlertext), wenn keine funktioniert hat. Läuft blockierend - wird
     von speedtest_thread.py in einem eigenen QThread aufgerufen, damit
-    die GUI nicht einfriert.
+    die GUI nicht einfriert. abbruch (threading.Event, optional) beendet
+    den Test vorzeitig, z. B. beim Programmende. fortschritt (optional)
+    bekommt laufend Zwischenwerte in MB/s.
     """
     letzter_fehler = t("fehler.keine_adresse")
     for url in urls:
         if abbruch is not None and abbruch.is_set():
             return None, t("fehler.abgebrochen_nutzer")
+        messung = _Messung(fortschritt)
         try:
-            if url.startswith("\\\\"):
-                with open(url, "rb") as datei:
-                    ergebnis = _miss_datenstrom(datei, abbruch=abbruch)
-            else:
-                with urllib.request.urlopen(url, timeout=10) as antwort:
-                    ergebnis = _miss_datenstrom(antwort, abbruch=abbruch)
-            # "is not None" statt Truthiness: auch 0.0 MB/s (extrem langsame,
-            # aber erreichbare Quelle) ist ein gültiges Messergebnis.
-            if ergebnis is not None:
-                return ergebnis, None
-            letzter_fehler = f"{_kurz(url)}: {t('fehler.keine_daten')}"
+            for _ in range(SPEEDTEST_MAX_DOWNLOADS):
+                strom = _oeffne_mit_frist(url, abbruch)
+                if strom is None:
+                    return None, t("fehler.abgebrochen_nutzer")
+                with strom:
+                    if not messung.lies(strom, abbruch):
+                        return None, t("fehler.abgebrochen_nutzer")
+                if (messung.gesamt == 0 or messung.limit_erreicht() or messung.stabil
+                        or messung.vergangen() >= SPEEDTEST_MINDESTDAUER_S):
+                    break
+                # Datei war schneller fertig als die Mindestdauer: noch einmal laden
         except Exception as fehler:  # noqa: BLE001 - jede kaputte Adresse überspringen
             # Breit abgefangen: neben Netzwerkfehlern (OSError) wirft urllib
             # z. B. ValueError bei Tippfehlern in der Adresse und
             # http.client.IncompleteRead bei abgebrochenen Downloads.
-            letzter_fehler = f"{_kurz(url)}: {_verstaendlicher_fehler(fehler)}"
+            # Brach erst eine Wiederholung ab, zählen die bisherigen Daten.
+            if messung.gesamt == 0:
+                letzter_fehler = f"{_kurz(url)}: {_verstaendlicher_fehler(fehler)}"
+                continue
+        # "is not None" statt Truthiness: auch 0.0 MB/s (extrem langsame,
+        # aber erreichbare Quelle) ist ein gültiges Messergebnis.
+        ergebnis = messung.ergebnis()
+        if ergebnis is not None:
+            return ergebnis, None
+        letzter_fehler = f"{_kurz(url)}: {t('fehler.keine_daten')}"
     return None, letzter_fehler
 
 
@@ -309,6 +438,10 @@ def _verstaendlicher_fehler(fehler):
     10061] ...") in einen kurzen Text für die Benachrichtigung."""
     if isinstance(fehler, urllib.error.HTTPError):
         return t("fehler.http", code=fehler.code)
+    # Zeitüberschreitung (eigene Frist oder von urllib verpackt): meist ist
+    # die eigene Internetverbindung weg, nicht der Server
+    if isinstance(fehler, TimeoutError) or isinstance(getattr(fehler, "reason", None), TimeoutError):
+        return t("fehler.keine_antwort")
     if isinstance(fehler, ValueError):
         return t("fehler.ungueltig")
     if isinstance(fehler, FileNotFoundError):

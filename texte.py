@@ -34,6 +34,10 @@ TEXTE = {
     "menue.wer_laedt": {"en": "Which app is downloading? …", "de": "Wer lädt gerade? …"},
     "menue.speedtest_starten": {"en": "Run speed test", "de": "Speedtest starten"},
     "menue.speedtest_laeuft": {"en": "Speed test running …", "de": "Speedtest läuft …"},
+    "menue.speedtest_laeuft_wert": {
+        "en": "Speed test running … {wert} MB/s",
+        "de": "Speedtest läuft … {wert} MB/s",
+    },
     "menue.fenster_aus": {"en": "Hide display window", "de": "Anzeigefenster ausblenden"},
     "menue.fenster_ein": {"en": "Show display window", "de": "Anzeigefenster einblenden"},
     "menue.einstellungen": {"en": "Settings", "de": "Einstellungen"},
@@ -67,6 +71,7 @@ TEXTE = {
         "de": "NetTacho – keine Verbindung ({adapter})",
     },
     "tooltip.speedtest": {"en": "Last speed test: {wert} MB/s", "de": "Letzter Speedtest: {wert} MB/s"},
+    "tooltip.speedtest_laeuft": {"en": "Speed test running: {wert} MB/s", "de": "Speedtest läuft: {wert} MB/s"},
     "tooltip.link": {"en": "Link: {wert} Mbit/s", "de": "Verbindung: {wert} Mbit/s"},
     "tooltip.link_reduziert": {
         "en": "Link: {wert} Mbit/s (usually {ueblich})",
@@ -115,6 +120,10 @@ TEXTE = {
     "fehler.nicht_gefunden": {"en": "file not found", "de": "Datei nicht gefunden"},
     "fehler.kein_zugriff": {"en": "no access to the file", "de": "kein Zugriff auf die Datei"},
     "fehler.server_nicht_erreichbar": {"en": "server not reachable", "de": "Server nicht erreichbar"},
+    "fehler.keine_antwort": {
+        "en": "no response – check your internet connection",
+        "de": "keine Antwort – Internetverbindung prüfen",
+    },
     "fehler.nicht_erreichbar": {"en": "not reachable", "de": "nicht erreichbar"},
     "fehler.abgebrochen": {"en": "download aborted", "de": "Download abgebrochen"},
 
@@ -199,10 +208,22 @@ TEXTE = {
     # ---------- Dialog Speedtest ----------
     "speedtest_dialog.titel": {"en": "Speed test", "de": "Speedtest"},
     "speedtest_dialog.erklaerung": {
-        "en": "The speed test downloads a file (max. 10 seconds or 100 MB) and measures the "
-              "speed. Without an address, no speed test takes place.",
-        "de": "Der Speedtest lädt eine Datei herunter (höchstens 10 Sekunden bzw. 100 MB) und "
-              "misst dabei die Geschwindigkeit. Ohne Adresse findet kein Speedtest statt.",
+        "en": "The speed test downloads a file (max. 10 seconds or 250 MB) and measures the "
+              "speed. Without an address, no speed test takes place. Best use a file of at "
+              "least 100 MB – with smaller files, fast connections are measured too low.",
+        "de": "Der Speedtest lädt eine Datei herunter (höchstens 10 Sekunden bzw. 250 MB) und "
+              "misst dabei die Geschwindigkeit. Ohne Adresse findet kein Speedtest statt. "
+              "Am besten eine Datei mit mindestens 100 MB verwenden – bei kleineren Dateien "
+              "werden schnelle Leitungen zu langsam gemessen.",
+    },
+    "speedtest_dialog.datenverbrauch": {
+        "en": "Note: every test uses data – on fast connections up to 250 MB. Repeating it "
+              "every 30 minutes can add up to 12 GB a day. With a limited data plan (e.g. "
+              "mobile hotspot), better leave automatic tests off.",
+        "de": "Hinweis: Jeder Test verbraucht Datenvolumen – bei schnellen Leitungen bis zu "
+              "250 MB. Alle 30 Minuten wiederholt, können das bis zu 12 GB am Tag sein. Bei "
+              "begrenztem Datenvolumen (z. B. mobiler Hotspot) automatische Tests besser "
+              "ausgeschaltet lassen.",
     },
     "speedtest_dialog.adresse": {
         "en": "Address of the test file (one per line, the first reachable one is used):",

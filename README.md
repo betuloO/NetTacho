@@ -15,8 +15,10 @@ The interface is in English; German can be selected under Settings → Language 
 ## Why NetTacho?
 
 Sometimes the network suddenly feels slow or stuck, and you have no idea why. Often a
-program – or Windows itself – is quietly downloading something in the background. NetTacho
-answers the question *"what is my network doing right now?"* at a glance:
+program – or Windows itself – is quietly downloading something in the background. But the
+cause can also be hardware (cable, switch, router) or a problem at your internet provider.
+NetTacho answers the question *"what is my network doing right now?"* at a glance and helps
+you narrow down the cause:
 
 - **Is something downloading?** The live number in the taskbar shows it immediately.
 - **Who is it?** "Which app is downloading?" lists the programs currently using the most data.
@@ -24,6 +26,10 @@ answers the question *"what is my network doing right now?"* at a glance:
   (tooltip and "Help & info") and **warns you when it drops**, e.g. from 1000 to 100 Mbit/s.
   That happens when a cable, switch or router negotiates a slower connection – a common
   cause of slow networks that is otherwise hard to spot.
+- **Or is it the internet connection?** If nothing is downloading and the link speed is
+  fine, the problem is probably outside your PC – e.g. at the router or your internet
+  provider. The optional speed test (with a download address you enter yourself) shows what
+  actually arrives; compare it with the speed you pay for (MB/s × 8 = Mbit/s).
 
 NetTacho deliberately stays small and simple. If you are looking for more – CPU and memory
 usage, skins, plugins or historical traffic statistics – a more comprehensive tool such as
@@ -42,7 +48,7 @@ usage, skins, plugins or historical traffic statistics – a more comprehensive 
 - **"Which app is downloading?"**: measures for 3 seconds and estimates which program is
   currently using the most data (approximation, see the note in the dialog).
 - **Optional speed test**: downloads a file from an address *you* enter (max. 10 seconds /
-  100 MB) and shows the result. No address is preset, so the program never contacts a
+  250 MB) and shows the result. No address is preset, so the program never contacts a
   server unless you set one up. The tray icon color can optionally reflect the result
   (green/orange/red, thresholds adjustable).
 - **Start with Windows** (optional, via the menu).
@@ -107,12 +113,17 @@ NetTacho ist ein kleines Windows-Tool für den Infobereich der Taskleiste. Es ze
 aktuelle Download-Geschwindigkeit als Zahl im Tray-Icon an, dazu ein kleines,
 verschiebbares Fenster mit Up- und Download in MB/s.
 
-**Wozu?** Wenn das Netz plötzlich lahmt, lädt oft ein Programm oder Windows selbst im
-Hintergrund etwas herunter, und man weiß nicht, woran es hängt. NetTacho zeigt auf einen
-Blick, *ob* gerade etwas lädt, *welches Programm* es ist („Wer lädt gerade?“) und ob die
-Verbindung selbst in Ordnung ist: Fällt die Verbindungsgeschwindigkeit z. B. von 1000 auf
-100 Mbit/s, weil Kabel, Switch oder Router eine langsamere Verbindung ausgehandelt haben,
-meldet NetTacho das. Das Programm bleibt dabei bewusst klein und übersichtlich.
+**Wozu?** Wenn das Netz plötzlich lahmt, weiß man oft nicht, woran es hängt: Häufig lädt
+ein Programm oder Windows selbst im Hintergrund etwas herunter – es kann aber auch an der
+Hardware (Kabel, Switch, Router) oder am Internetanbieter liegen. NetTacho hilft, das
+einzugrenzen: Es zeigt auf einen Blick, *ob* gerade etwas lädt, *welches Programm* es ist
+(„Wer lädt gerade?“) und ob die Verbindung selbst in Ordnung ist: Fällt die
+Verbindungsgeschwindigkeit z. B. von 1000 auf 100 Mbit/s, weil Kabel, Switch oder Router
+eine langsamere Verbindung ausgehandelt haben, meldet NetTacho das. Lädt nichts und die
+Verbindung stimmt, liegt das Problem eher außerhalb des PCs, etwa am Router oder beim
+Anbieter. Der optionale Speedtest (mit einer selbst eingetragenen Download-Adresse) zeigt,
+was tatsächlich ankommt – zum Vergleich mit der gebuchten Geschwindigkeit: MB/s × 8 =
+Mbit/s. Das Programm bleibt dabei bewusst klein und übersichtlich.
 
 - **Sprache:** Die Oberfläche startet auf Englisch. Auf Deutsch umstellen: Rechtsklick
   auf das Icon → Settings → Language / Sprache → Deutsch.
