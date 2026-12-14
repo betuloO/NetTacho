@@ -3,27 +3,50 @@
 A small Windows tray tool that shows your current network download speed right in the
 taskbar, plus a tiny always-on-top window with live upload/download values.
 
-*Deutsche Kurzfassung weiter unten.* The program's user interface is currently German only.
+The interface is in English; German can be selected under Settings → Language / Sprache.
+*Deutsche Kurzfassung weiter unten.*
 
-![Tray icons](docs/tray-icons.png)
+<p>
+  <img src="docs/tray-icons.png" alt="Tray icon examples" width="240">&nbsp;&nbsp;
+  <img src="docs/overlay.png" alt="Display window" width="150">&nbsp;&nbsp;
+  <img src="docs/menue.png" alt="Tray menu" width="170">
+</p>
 
-![Overlay window](docs/overlay.png) ![Tray menu](docs/menue.png)
+## Why NetTacho?
+
+Sometimes the network suddenly feels slow or stuck, and you have no idea why. Often a
+program – or Windows itself – is quietly downloading something in the background. NetTacho
+answers the question *"what is my network doing right now?"* at a glance:
+
+- **Is something downloading?** The live number in the taskbar shows it immediately.
+- **Who is it?** "Which app is downloading?" lists the programs currently using the most data.
+- **Is the connection itself OK?** NetTacho shows the link speed of your network adapter
+  (tooltip and "Help & info") and **warns you when it drops**, e.g. from 1000 to 100 Mbit/s.
+  That happens when a cable, switch or router negotiates a slower connection – a common
+  cause of slow networks that is otherwise hard to spot.
+
+NetTacho deliberately stays small and simple. If you are looking for more – CPU and memory
+usage, skins, plugins or historical traffic statistics – a more comprehensive tool such as
+[TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) may suit you better.
 
 ## Features
 
 - **Tray icon** shows the live download rate in MB/s as a number (e.g. `12`, `.4`).
   Gray means idle or disconnected (`--`).
-- **Display window** ("Anzeigefenster") with live upload ↑ and download ↓, always on top,
-  drag it anywhere (even over the taskbar). Opacity and font size are adjustable.
-  Left-click the tray icon to show/hide it, right-click it for the menu.
+- **Display window** with live upload ↑ and download ↓, always on top, drag it anywhere
+  (even over the taskbar). Opacity and font size are adjustable. Left-click the tray icon
+  to show/hide it, right-click it for the menu.
+- **Link speed warning**: a notification when the adapter's link speed falls below the
+  highest value seen before (e.g. 1000 → 100 Mbit/s), and when it is back to normal.
 - **Automatic network adapter selection** (Ethernet, Wi-Fi, ...), or pick one manually.
-- **"Wer lädt gerade?"** (who is downloading?): measures for 3 seconds and estimates which
-  program is currently using the most data (approximation, see the note in the dialog).
+- **"Which app is downloading?"**: measures for 3 seconds and estimates which program is
+  currently using the most data (approximation, see the note in the dialog).
 - **Optional speed test**: downloads a file from an address *you* enter (max. 10 seconds /
   100 MB) and shows the result. No address is preset, so the program never contacts a
   server unless you set one up. The tray icon color can optionally reflect the result
   (green/orange/red, thresholds adjustable).
 - **Start with Windows** (optional, via the menu).
+- **English and German** interface.
 
 ## Requirements
 
@@ -40,8 +63,8 @@ taskbar, plus a tiny always-on-top window with live upload/download values.
 **Windows SmartScreen** may warn about an "unknown publisher" because the file is not
 code-signed. Click "More info" → "Run anyway" if you trust the download.
 
-Right-click the tray icon for all options; settings are under "Einstellungen", a short
-help under "Hilfe & Info".
+Right-click the tray icon for all options: settings are under "Settings", a short help
+under "Help & info".
 
 ## Privacy
 
@@ -51,8 +74,7 @@ run a speed test with an address you entered yourself. Settings are stored local
 
 ## Uninstall
 
-1. In the tray menu, open "Einstellungen" and uncheck "Mit Windows starten" (start with
-   Windows), then click "Beenden" (quit).
+1. In the tray menu, open "Settings" and uncheck "Start with Windows", then click "Quit".
 2. Delete `NetTacho.exe` and the folder `%APPDATA%\NetTacho`.
 
 ## Build from source
@@ -85,6 +107,15 @@ NetTacho ist ein kleines Windows-Tool für den Infobereich der Taskleiste. Es ze
 aktuelle Download-Geschwindigkeit als Zahl im Tray-Icon an, dazu ein kleines,
 verschiebbares Fenster mit Up- und Download in MB/s.
 
+**Wozu?** Wenn das Netz plötzlich lahmt, lädt oft ein Programm oder Windows selbst im
+Hintergrund etwas herunter, und man weiß nicht, woran es hängt. NetTacho zeigt auf einen
+Blick, *ob* gerade etwas lädt, *welches Programm* es ist („Wer lädt gerade?“) und ob die
+Verbindung selbst in Ordnung ist: Fällt die Verbindungsgeschwindigkeit z. B. von 1000 auf
+100 Mbit/s, weil Kabel, Switch oder Router eine langsamere Verbindung ausgehandelt haben,
+meldet NetTacho das. Das Programm bleibt dabei bewusst klein und übersichtlich.
+
+- **Sprache:** Die Oberfläche startet auf Englisch. Auf Deutsch umstellen: Rechtsklick
+  auf das Icon → Settings → Language / Sprache → Deutsch.
 - **Installation:** `NetTacho.exe` unter [Releases](../../releases) herunterladen und
   starten. Warnt Windows SmartScreen vor einem „unbekannten Herausgeber“: „Weitere
   Informationen“ → „Trotzdem ausführen“.
@@ -98,6 +129,5 @@ verschiebbares Fenster mit Up- und Download in MB/s.
 - **Datenschutz:** Es werden keine Daten gesammelt oder gesendet. Die Einstellungen
   liegen unter `%APPDATA%\NetTacho`.
 - **Deinstallation:** Im Menü unter Einstellungen „Mit Windows starten“ abhaken und
-  „Beenden“ wählen. Danach
-  die .exe und den Ordner `%APPDATA%\NetTacho` löschen.
+  „Beenden“ wählen. Danach die .exe und den Ordner `%APPDATA%\NetTacho` löschen.
 - **Fehler oder Wünsche:** gerne über [GitHub Issues](../../issues).

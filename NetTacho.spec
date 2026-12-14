@@ -20,6 +20,11 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+# PyInstaller nimmt automatisch Qt-Teile mit, die NetTacho nie benutzt
+# (Software-OpenGL, Qt Quick/QML, PDF, Bildschirmtastatur). Weglassen
+# verkleinert die exe von ca. 46 auf ca. 31 MB.
+UNNOETIG = ("opengl32sw", "Qt6Quick", "Qt6Qml", "Qt6Pdf", "qpdf", "qtvirtualkeyboard", "Qt6VirtualKeyboard")
+a.binaries = [b for b in a.binaries if not any(teil.lower() in b[0].lower() for teil in UNNOETIG)]
 pyz = PYZ(a.pure)
 
 exe = EXE(

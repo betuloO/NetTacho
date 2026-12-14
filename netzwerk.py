@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 import psutil
 
+from texte import t
+
 PUFFER_GROESSE = 64 * 1024
 SPEEDTEST_ZEITLIMIT_S = 10.0
 SPEEDTEST_MAX_BYTES = 100 * 1024 * 1024
@@ -66,8 +68,8 @@ class Netzwerkueberwachung:
 
     @property
     def anzeigename(self):
-        name = self.adaptername or "kein Adapter gefunden"
-        return f"{name} (automatisch)" if self.automatisch else name
+        name = self.adaptername or t("adapter.keiner")
+        return t("adapter.anzeige_auto", name=name) if self.automatisch else name
 
     def _waehle_neu_falls_noetig(self):
         if not self.automatisch:
@@ -274,10 +276,10 @@ def fuehre_speedtest_aus(urls, abbruch=None) -> tuple[float | None, str | None]:
     von speedtest_thread.py in einem eigenen QThread aufgerufen, damit
     die GUI nicht einfriert.
     """
-    letzter_fehler = "Keine Speedtest-Adresse eingetragen."
+    letzter_fehler = t("fehler.keine_adresse")
     for url in urls:
         if abbruch is not None and abbruch.is_set():
-            return None, "Abgebrochen."
+            return None, t("fehler.abgebrochen_nutzer")
         try:
             if url.startswith("\\\\"):
                 with open(url, "rb") as datei:
@@ -289,7 +291,7 @@ def fuehre_speedtest_aus(urls, abbruch=None) -> tuple[float | None, str | None]:
             # aber erreichbare Quelle) ist ein gültiges Messergebnis.
             if ergebnis is not None:
                 return ergebnis, None
-            letzter_fehler = f"{_kurz(url)}: keine Daten empfangen"
+            letzter_fehler = f"{_kurz(url)}: {t('fehler.keine_daten')}"
         except Exception as fehler:  # noqa: BLE001 - jede kaputte Adresse überspringen
             # Breit abgefangen: neben Netzwerkfehlern (OSError) wirft urllib
             # z. B. ValueError bei Tippfehlern in der Adresse und
@@ -306,15 +308,15 @@ def _verstaendlicher_fehler(fehler):
     """Übersetzt technische Fehler (z. B. "urlopen error [WinError
     10061] ...") in einen kurzen Text für die Benachrichtigung."""
     if isinstance(fehler, urllib.error.HTTPError):
-        return f"Der Server meldet Fehler {fehler.code}"
+        return t("fehler.http", code=fehler.code)
     if isinstance(fehler, ValueError):
-        return "ungültige Adresse (sie muss mit https:// oder \\\\ beginnen)"
+        return t("fehler.ungueltig")
     if isinstance(fehler, FileNotFoundError):
-        return "Datei nicht gefunden"
+        return t("fehler.nicht_gefunden")
     if isinstance(fehler, PermissionError):
-        return "kein Zugriff auf die Datei"
+        return t("fehler.kein_zugriff")
     if isinstance(fehler, (urllib.error.URLError, TimeoutError, ConnectionError)):
-        return "Server nicht erreichbar"
+        return t("fehler.server_nicht_erreichbar")
     if isinstance(fehler, OSError):
-        return "nicht erreichbar"
-    return "Download abgebrochen"
+        return t("fehler.nicht_erreichbar")
+    return t("fehler.abgebrochen")

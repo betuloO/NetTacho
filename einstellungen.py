@@ -28,6 +28,11 @@ STANDARD_EINSTELLUNGEN = {
     "overlay_sichtbar": True,
     "overlay_deckkraft_prozent": 85,
     "overlay_schriftgroesse": 8,
+    # Höchste je gesehene Verbindungsgeschwindigkeit je Adapter (Mbit/s), z. B.
+    # {"Ethernet": 1000} - Grundlage für die Warnung "Verbindung langsamer".
+    "link_hoechstwerte": {},
+    # Sprache der Oberfläche: "en" (Standard) oder "de", siehe texte.SPRACHEN
+    "sprache": "en",
     # Einmaliger Begrüßungshinweis beim allerersten Start
     "willkommen_gezeigt": False,
 }
