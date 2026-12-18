@@ -1,17 +1,20 @@
 # -*- mode: python ; coding: utf-8 -*-
+# PyInstaller build file. Usage: pyinstaller NetTacho.spec --noconfirm
+# Result: dist\NetTacho.exe (a single file, no installer).
 import os
 
 import PySide6
 
-# Deutsche Qt-Übersetzung ("Abbrechen" statt "Cancel") ausdrücklich
-# mitliefern - main.py lädt sie aus uebersetzungen/.
-QT_UEBERSETZUNG = os.path.join(os.path.dirname(PySide6.__file__), "translations", "qtbase_de.qm")
+# Ship Qt's German translation explicitly ("Abbrechen" instead of "Cancel") -
+# nettacho/app.py loads it from translations/.
+QT_TRANSLATION = os.path.join(os.path.dirname(PySide6.__file__), "translations", "qtbase_de.qm")
 
 a = Analysis(
-    ['main.py'],
-    pathex=[],
+    ['nettacho/__main__.py'],
+    # SPECPATH = the repository root, so "import nettacho" is found
+    pathex=[SPECPATH],
     binaries=[],
-    datas=[('assets', 'assets'), (QT_UEBERSETZUNG, 'uebersetzungen')],
+    datas=[('nettacho/assets', 'assets'), (QT_TRANSLATION, 'translations')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -20,11 +23,12 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
-# PyInstaller nimmt automatisch Qt-Teile mit, die NetTacho nie benutzt
-# (Software-OpenGL, Qt Quick/QML, PDF, Bildschirmtastatur). Weglassen
-# verkleinert die exe von ca. 46 auf ca. 31 MB.
-UNNOETIG = ("opengl32sw", "Qt6Quick", "Qt6Qml", "Qt6Pdf", "qpdf", "qtvirtualkeyboard", "Qt6VirtualKeyboard")
-a.binaries = [b for b in a.binaries if not any(teil.lower() in b[0].lower() for teil in UNNOETIG)]
+# PyInstaller automatically includes Qt parts NetTacho never uses (software
+# OpenGL, Qt Quick/QML, PDF, virtual keyboard). Leaving them out shrinks the
+# exe from about 46 to about 35 MB. If a future feature needs one of them,
+# remove it from this list.
+UNUSED = ("opengl32sw", "Qt6Quick", "Qt6Qml", "Qt6Pdf", "qpdf", "qtvirtualkeyboard", "Qt6VirtualKeyboard")
+a.binaries = [b for b in a.binaries if not any(part.lower() in b[0].lower() for part in UNUSED)]
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -37,8 +41,8 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    # UPX-Kompression aus: UPX-gepackte exe-Dateien werden von Virenscannern
-    # deutlich häufiger fälschlich als Schadsoftware gemeldet.
+    # UPX compression off: UPX-packed exe files are flagged as malware by
+    # virus scanners much more often (false positives).
     upx=False,
     upx_exclude=[],
     runtime_tmpdir=None,
@@ -48,5 +52,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['assets/icon.ico'],
+    icon=['nettacho/assets/icon.ico'],
 )
