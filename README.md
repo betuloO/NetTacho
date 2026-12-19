@@ -61,10 +61,11 @@ Windows 10 or 11. Nothing else is needed for the prebuilt `.exe`.
 
 ## Download and installation
 
-1. Download `NetTacho.exe` from the [Releases](../../releases) page.
-2. Run it. There is no installer; the program appears in the tray (notification area).
-   If you don't see it, click the small arrow `^` next to the clock and drag the icon
-   onto the taskbar so it stays visible.
+1. Download `NetTacho-x.y.z.zip` from the [latest release](../../releases/latest).
+2. Unzip it into a folder of your choice, e.g. `C:\Users\<you>\Apps\NetTacho`.
+3. Run `NetTacho.exe`. There is no installer; the program appears in the tray
+   (notification area). If you don't see it, click the small arrow `^` next to the clock
+   and drag the icon onto the taskbar so it stays visible.
 
 **Windows SmartScreen** may warn about an "unknown publisher" because the file is not
 code-signed. Click "More info" → "Run anyway" if you trust the download.
@@ -72,11 +73,14 @@ code-signed. Click "More info" → "Run anyway" if you trust the download.
 Right-click the tray icon for all options: settings are under "Settings", a short help
 under "Help & info".
 
+**Updating:** quit NetTacho (right-click → "Quit"), replace `NetTacho.exe` with the new one
+and start it again. Your settings are kept.
+
 ## Privacy
 
 NetTacho does not collect or send any data. It only connects to the internet when you
-run a speed test with an address you entered yourself. Settings are stored locally in
-`%APPDATA%\NetTacho\settings.json`.
+run a speed test with an address you entered yourself. Settings are stored locally in the
+folder `%APPDATA%\NetTacho`.
 
 ## Uninstall
 
@@ -131,7 +135,7 @@ nettacho/
 ├── paths.py       locations of bundled files and user data
 └── assets/        app icon
 tests/             pytest tests for the non-GUI logic
-tools/             developer scripts (icon generator)
+tools/             developer scripts (icon generator, release zip)
 NetTacho.spec      PyInstaller build configuration
 ```
 

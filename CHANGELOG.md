@@ -6,6 +6,8 @@ All notable changes to NetTacho are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-19
+
 ### Changed
 - The settings file is now `%APPDATA%\NetTacho\settings.json`. Settings from version 1.0.0
   (`einstellungen.json`) are taken over automatically on the first start.
@@ -27,5 +29,6 @@ First public release.
 - Automatic or manual network adapter selection, start with Windows.
 - English and German interface.
 
-[Unreleased]: https://github.com/betuloO/NetTacho/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/betuloO/NetTacho/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/betuloO/NetTacho/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/betuloO/NetTacho/releases/tag/v1.0.0
