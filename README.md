@@ -1,15 +1,16 @@
 # NetTacho
 
+[![CI](https://github.com/betuloO/NetTacho/actions/workflows/ci.yml/badge.svg)](https://github.com/betuloO/NetTacho/actions/workflows/ci.yml)
+
 A small Windows tray tool that shows your current network download speed right in the
 taskbar, plus a tiny always-on-top window with live upload/download values.
 
 The interface is in English; German can be selected under Settings → Language / Sprache.
-*Deutsche Kurzfassung weiter unten.*
 
 <p>
   <img src="docs/tray-icons.png" alt="Tray icon examples" width="240">&nbsp;&nbsp;
   <img src="docs/overlay.png" alt="Display window" width="150">&nbsp;&nbsp;
-  <img src="docs/menue.png" alt="Tray menu" width="170">
+  <img src="docs/menu.png" alt="Tray menu" width="170">
 </p>
 
 ## Why NetTacho?
@@ -56,8 +57,7 @@ usage, skins, plugins or historical traffic statistics – a more comprehensive 
 
 ## Requirements
 
-- Windows 10 or 11.
-- For running from source: Python 3.10 or newer.
+Windows 10 or 11. Nothing else is needed for the prebuilt `.exe`.
 
 ## Download and installation
 
@@ -76,23 +76,72 @@ under "Help & info".
 
 NetTacho does not collect or send any data. It only connects to the internet when you
 run a speed test with an address you entered yourself. Settings are stored locally in
-`%APPDATA%\NetTacho\einstellungen.json`.
+`%APPDATA%\NetTacho\settings.json`.
 
 ## Uninstall
 
 1. In the tray menu, open "Settings" and uncheck "Start with Windows", then click "Quit".
 2. Delete `NetTacho.exe` and the folder `%APPDATA%\NetTacho`.
 
-## Build from source
+## Running from source (for developers)
+
+You need **Windows 10/11**, **[Python](https://www.python.org/downloads/) 3.10 or newer**
+(during installation, tick "Add python.exe to PATH") and **[Git](https://git-scm.com/)**.
+Check with `python --version` and `git --version` in a terminal.
+
+```powershell
+git clone https://github.com/betuloO/NetTacho.git
+cd NetTacho
+python -m venv .venv               # create an isolated environment
+.venv\Scripts\activate             # activate it (see note below)
+pip install -e ".[dev]"            # install NetTacho + dev tools
+python -m nettacho                 # start the app
+```
+
+The app starts in the tray (notification area), not as a window.
+
+> **"Running scripts is disabled on this system"** when activating in PowerShell?
+> Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or skip activation and
+> call the environment's Python directly: `.venv\Scripts\python -m nettacho`.
+
+Other useful commands (with the environment activated):
+
+| Command | What it does |
+|---|---|
+| `pytest` | Runs the tests |
+| `ruff check .` | Checks code style |
+| `pyinstaller NetTacho.spec --noconfirm` | Builds the single-file `dist\NetTacho.exe` |
+| `python tools/make_icon.py` | Regenerates the app icon (only after changing its design) |
+
+### Project structure
 
 ```
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-
-python main.py                              # run
-pyinstaller NetTacho.spec --noconfirm      # build dist\NetTacho.exe
+nettacho/
+├── __main__.py    entry point (python -m nettacho)
+├── app.py         tray icon, menu, 1-second tick, speed test control
+├── dialogs.py     the settings dialogs
+├── overlay.py     the always-on-top display window
+├── tray_icon.py   draws the number in the tray icon
+├── network.py     adapter status, up/down rates, "which app is downloading?"
+├── speedtest.py   the optional download speed test
+├── workers.py     background threads for the blocking operations
+├── settings.py    settings file (%APPDATA%\NetTacho\settings.json)
+├── autostart.py   "Start with Windows" (registry Run key)
+├── i18n.py        all UI texts in English and German
+├── paths.py       locations of bundled files and user data
+└── assets/        app icon
+tests/             pytest tests for the non-GUI logic
+tools/             developer scripts (icon generator)
+NetTacho.spec      PyInstaller build configuration
 ```
+
+`network.py`, `speedtest.py`, `settings.py` and `i18n.py` contain no GUI code, which keeps
+them easy to test.
+
+## Contributing
+
+Contributions are welcome – see [CONTRIBUTING.md](CONTRIBUTING.md). Changes between
+versions are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Feedback
 
@@ -104,41 +153,3 @@ MIT, see [LICENSE](LICENSE). Third-party components of the `.exe`:
 see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Developed with the help of an AI assistant (Claude).
-
----
-
-## Deutsch (Kurzfassung)
-
-NetTacho ist ein kleines Windows-Tool für den Infobereich der Taskleiste. Es zeigt die
-aktuelle Download-Geschwindigkeit als Zahl im Tray-Icon an, dazu ein kleines,
-verschiebbares Fenster mit Up- und Download in MB/s.
-
-**Wozu?** Wenn das Netz plötzlich lahmt, weiß man oft nicht, woran es hängt: Häufig lädt
-ein Programm oder Windows selbst im Hintergrund etwas herunter – es kann aber auch an der
-Hardware (Kabel, Switch, Router) oder am Internetanbieter liegen. NetTacho hilft, das
-einzugrenzen: Es zeigt auf einen Blick, *ob* gerade etwas lädt, *welches Programm* es ist
-(„Wer lädt gerade?“) und ob die Verbindung selbst in Ordnung ist: Fällt die
-Verbindungsgeschwindigkeit z. B. von 1000 auf 100 Mbit/s, weil Kabel, Switch oder Router
-eine langsamere Verbindung ausgehandelt haben, meldet NetTacho das. Lädt nichts und die
-Verbindung stimmt, liegt das Problem eher außerhalb des PCs, etwa am Router oder beim
-Anbieter. Der optionale Speedtest (mit einer selbst eingetragenen Download-Adresse) zeigt,
-was tatsächlich ankommt – zum Vergleich mit der gebuchten Geschwindigkeit: MB/s × 8 =
-Mbit/s. Das Programm bleibt dabei bewusst klein und übersichtlich.
-
-- **Sprache:** Die Oberfläche startet auf Englisch. Auf Deutsch umstellen: Rechtsklick
-  auf das Icon → Settings → Language / Sprache → Deutsch.
-- **Installation:** `NetTacho.exe` unter [Releases](../../releases) herunterladen und
-  starten. Warnt Windows SmartScreen vor einem „unbekannten Herausgeber“: „Weitere
-  Informationen“ → „Trotzdem ausführen“.
-  Ist das Icon nicht zu sehen: Pfeil ^ neben der Uhr anklicken und das Icon in die
-  Taskleiste ziehen.
-- **Bedienung:** Rechtsklick auf das Icon oder das Anzeigefenster öffnet das Menü,
-  Linksklick auf das Icon blendet das Anzeigefenster ein und aus. Eine Kurzhilfe steht
-  unter „Hilfe & Info“.
-- **Speedtest (optional):** Unter Einstellungen → Speedtest die Adresse einer großen
-  Datei eintragen. Ohne Adresse findet kein Speedtest statt.
-- **Datenschutz:** Es werden keine Daten gesammelt oder gesendet. Die Einstellungen
-  liegen unter `%APPDATA%\NetTacho`.
-- **Deinstallation:** Im Menü unter Einstellungen „Mit Windows starten“ abhaken und
-  „Beenden“ wählen. Danach die .exe und den Ordner `%APPDATA%\NetTacho` löschen.
-- **Fehler oder Wünsche:** gerne über [GitHub Issues](../../issues).

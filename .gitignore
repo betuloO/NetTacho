@@ -1,8 +1,16 @@
-.venv/
+# Python
 __pycache__/
+*.egg-info/
+.venv/
+
+# Tools
+.pytest_cache/
+.ruff_cache/
+
+# PyInstaller output
 build/
 dist/
 
-# Interne Notizen - bleiben nur lokal
+# Local notes - not part of the repository
 CLAUDE.md
 .claude/
