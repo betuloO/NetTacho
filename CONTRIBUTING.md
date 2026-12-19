@@ -52,6 +52,13 @@ scripts, do the same: `autostart.set_enabled()` writes your real `HKCU\...\Run` 
 ## Releasing (maintainers)
 
 1. Bump `__version__` in `nettacho/__init__.py` and move the "Unreleased" changelog entries
-   under the new version.
-2. Build with `pyinstaller NetTacho.spec --noconfirm` (or download the CI artifact).
-3. Tag the commit (`vX.Y.Z`) and attach `dist\NetTacho.exe` to a GitHub release.
+   under the new version. Merge this into `main` via a pull request.
+2. On the updated `main`, build the exe and the release zip:
+   ```
+   pyinstaller NetTacho.spec --noconfirm
+   python tools/package_release.py
+   ```
+   This creates `dist\NetTacho-X.Y.Z.zip` with the exe and the license files that must ship
+   with it (Qt is LGPL-licensed).
+3. Create a GitHub release with the tag `vX.Y.Z` on `main`, paste the changelog entries as
+   release notes and attach the zip.
